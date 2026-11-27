@@ -1,0 +1,29 @@
+## Build
+**/bin/
+**/obj/
+**/publish/
+dist/
+*.user
+*.suo
+.vs/
+
+## Runtime data & secrets
+data/
+!data/.gitkeep
+**/LojmanVerileri.xlsx
+**/LojmanVerileri.xlsx.lock
+**/*.xlsx.lock
+**/logs/
+*.log
+
+## OS / IDE
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+
+## Test / tool outputs
+tools/**/bin/
+tools/**/obj/
+tests/**/bin/
+tests/**/obj/

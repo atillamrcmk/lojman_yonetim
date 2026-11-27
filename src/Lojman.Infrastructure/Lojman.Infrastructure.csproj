@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lojman.Domain\Lojman.Domain.csproj" />
+    <ProjectReference Include="..\Lojman.Application\Lojman.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\resources\kaynaklar\21.5.848345-Ek.XLSX" Link="kaynaklar\21.5.848345-Ek.XLSX" Condition="Exists('..\..\resources\kaynaklar\21.5.848345-Ek.XLSX')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

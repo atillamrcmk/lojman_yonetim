@@ -1,0 +1,193 @@
+================================================================================
+  LOJMAN YÖNETİMİ — NASIL KULLANILIR?
+  Aziziye Açık Ceza İnfaz Kurumu
+================================================================================
+
+Bu klasör taşınabilir kurulumdur. .NET ayrıca kurmanız gerekmez (Windows 10/11, 64 bit).
+
+
+1) NASIL AÇILIR?
+--------------------------------------------------------------------------------
+• LojmanYonetimi.exe dosyasına çift tıklayın
+  veya BASLAT.bat dosyasını çalıştırın.
+
+• Masaüstünde “Lojman Yonetimi” kısayolu varsa onu da kullanabilirsiniz.
+
+• Aynı anda yalnızca bir kopya açık olabilir.
+
+
+2) VERİLER NEREDİR? (ÇOK ÖNEMLİ)
+--------------------------------------------------------------------------------
+Tüm kayıtlar bu klasörün içindedir:
+
+    data\LojmanVerileri.xlsx
+
+Yedekler:
+
+    data\Yedekler\
+
+Klasörü USB’ye veya başka bilgisayara kopyalarken data klasörünü
+birlikte taşıyın. Aksi halde kayıtlar gitmez.
+
+
+3) İLK KURULUM / SIFIRDAN BAŞLAMA
+--------------------------------------------------------------------------------
+Eski deneme verileri görünüyorsa:
+
+  Ayarlar → “Tüm Verileri Sıfırla”
+
+• İki kez onay ister.
+• Önce otomatik yedek alır.
+• Sonra boş / temiz depo ile devam edersiniz.
+
+Temiz başlangıçta sırayla:
+
+  1. Ayarlar → Memur maaş katsayısı ekleyin (zorunlu; gelir puanı için)
+  2. Ayarlar → “Önerilenleri Doğrula (tümü)” ile politikaları doğrulayın
+  3. Lojman → Bölge / blok / daire tanımlayın (ihtiyaca göre)
+  4. Başvurular → Yeni başvuru oluşturun
+
+
+4) GÜNLÜK İŞ AKIŞI (BASİT)
+--------------------------------------------------------------------------------
+Elinizde sıraya giriş tarihleri var; bu yıl yeniden form alıp puanı güncelleyeceksiniz.
+
+A) İlk kez sıraya giren
+   → “+ Yeni Başvuru” → ★ sıraya ilk girdiği gün + bu yılın cetveli
+
+B) Geçen yıl zaten girmiş (yenileme)
+   → Başvurular’dan seç → “Yeni Yıl İçin Yenile”
+   → Sıraya giriş tarihi AYNI kalır; sadece bu yılın formu / puan günü güncellenir
+
+C) Beyanname (kolay kullanım)
+   • ★ ile işaretli alanlar puanı etkiler (zorunlu): tarihler, hizmet, medeni hal,
+     çocuk, konut, gelir, engel/gazi…
+   • Diğer alanlar boşsa Hayır/0 kabul edilir; tek tek uğraşmayın.
+   • “Kaydet ve Hesapla” → kontroller otomatik işaretlenir, puan çıkar.
+   • Eş çalışıyor mu? bilgi alanıdır (puan değil). Medeni hal / çocuk sayısı puandır.
+
+C) Sıralama — tüm listeyi görme
+   • “Cetvel yılı”ndan bir yıl seçin → o yılın resmi sırası.
+   • “Tüm yıllar (özet)” → her yılın sıralamasını bir arada görün
+     (Yıl / sıra / puan / ilk başvuru / bekleme sütunları).
+   • 2 yıldır bekleyen kişi: geçen yıl 2025’te, bu yıl yenileyince 2026 listesinde
+     çıkar. Bekleme puanı ilk başvurudan bu yana arttığı için yükselir.
+   • Yerleşim (daire tahsisi) sıralamayı etkilemez; sıralama puana göredir.
+   • Excel çıktısı için tek yıl seçin.
+
+D) Lojman
+   • Daire eklerken kapı, kat, oda, alan, tür girilir.
+   • Dolu (tahsisli) daireler kartlarda yeşil / farklı görünür.
+   • Personel yerleştirme, çıkış, transfer buradan yapılır.
+
+E) Ayarlar
+   • Yedek Al / Yedekten Geri Yükle
+   • Katsayı ve politika yönetimi
+   • Tüm Verileri Sıfırla
+
+
+5) ÖRNEK SENARYO (ELLE DENEME)
+--------------------------------------------------------------------------------
+Geçen yıl martta beyan, nisanda puan — örnek:
+
+  Sicil              : 445812
+  Ad Soyad           : Hasan Öztürk
+  Değerlendirme yılı : 2025
+  İlk başvuru        : 15.03.2025
+  Beyanname tarihi   : 20.03.2025
+  Hesaba esas tarih  : 01.04.2025
+  Unvan / yer        : İnfaz ve Koruma Memuru / Aziziye Açık CİK
+  Medeni hal         : Evli
+  Çocuk sayısı       : 2
+  Hizmet (madde 5)   : 10 yıl 0 ay 0 gün
+  Önceki lojman (6)  : 0
+  Yerel/diğer konut  : Hayır
+  Engelli / gazi     : Hayır
+  Yıllık gelir (20)  : 195000
+
+Ayarlar’da katsayı = 1,00 (01.01.2024’ten geçerli) iken beklenen toplam:
+
+    yaklaşık 61,05 puan
+
+  (b) 50 + (d) 6 + (e) 6 + (g) −1 + (h) ≈ 0,05
+
+Katsayı yoksa gelir (g) 0 kalabilir → toplam ≈ 62,05 olur.
+Bu yüzden önce katsayı girin.
+
+
+6) TARİHLER NE DEMEK? (KARŞTIRMAMAK İÇİN)
+--------------------------------------------------------------------------------
+Üç tarih vardır; her birinin işi ayrıdır:
+
+  1) Sıraya ilk girdiği tarih (ilk başvuru / bekleme başlangıcı)
+     → Bir kez yazılır. Sonraki yıllarda DEĞİŞMEZ.
+     → Bekleme puanı buradan sayılır.
+
+  2) Bu yıl formu doldurduğu gün (beyanname tarihi)
+     → Her yıl yenilenir (imza / teslim günü).
+
+  3) Puanın kesildiği gün (hesaba esas tarih)
+     → O yılın puan cetveli hangi güne göre kesildiyse o (ör. nisan).
+     → Bekleme = (1) ile (3) arası süre.
+
+Örnek:
+  15.03.2025 ilk kez başvurdu → 2025 cetvelinde.
+  2026’da yine bekliyor → “Yeni Yıl İçin Yenile” → 2026 cetvelinde.
+  İlk tarih hâlâ 15.03.2025; hesaba esas 01.04.2026 ise ~1 yıl 17 gün bekleme.
+
+
+7) YILLIK YENİLEME
+--------------------------------------------------------------------------------
+Geçen yıl başvurmuş, bu yıl yine sırada olan kişi için YENİ “ilk başvuru”
+açmayın. Şunu yapın:
+
+  Başvurular → geçen yılki kaydı seç → “Yeni Yıl İçin Yenile”
+
+Önceki beyan kopyalanır; değişen alanları güncelleyin,
+yeni hesaba esas tarihi girip “Kaydet ve Hesapla” yapın.
+
+
+8) YEDEKLEME
+--------------------------------------------------------------------------------
+• Dönem sonunda veya önemli işlemlerden önce: Ayarlar → Yedek Al
+• USB’ye tüm LojmanYonetimi klasörünü kopyalamak da yedektir
+• Geri yükleme: Ayarlar → listeden yedek seç → Yedekten Geri Yükle
+
+
+9) BAŞKA BİLGİSAYARA KURMA (FLAŞ)
+--------------------------------------------------------------------------------
+1. Bu klasörün tamamını USB’ye kopyalayın
+   (veya dist içindeki FLASH_KOPYALA klasörünü)
+2. Diğer PC’de KURULUM_MASAUSTU.bat çalıştırın
+   veya klasörü Masaüstü\LojmanYonetimi olarak yapıştırın
+3. LojmanYonetimi.exe ile açın
+
+
+10) SIK SORUNLAR
+--------------------------------------------------------------------------------
+• “Zaten çalışıyor” uyarısı
+  → Görev Yöneticisi’nden LojmanYonetimi’yi kapatıp yeniden açın.
+
+• Ayarlar / sayfa açılmıyor
+  → Uygulamayı kapatıp bu klasördeki güncel LojmanYonetimi.exe ile açın.
+
+• Puan çıkmıyor / eksik
+  → Hesaba esas tarih, kontroller, katsayı ve politikaları kontrol edin.
+
+• Sıralamada kişiyi göremiyorum
+  → Cetvel yılını kontrol edin veya “Tüm yıllar (özet)” seçin.
+  → Bu yıl için “Yeni Yıl İçin Yenile” yapıldı mı bakın.
+
+• Veri kayboldu sandınız
+  → Yanlış klasörden açmış olabilirsiniz. data\LojmanVerileri.xlsx yoluna bakın
+    (Ayarlar sayfasında veri yolu yazar).
+
+
+11) DESTEK NOTU
+--------------------------------------------------------------------------------
+Uygulama çevrimdışı çalışır. İnternet gerekmez.
+Parola yoktur; klasör erişimini kurum prosedürüne göre koruyun.
+
+================================================================================
+Dosya: NASIL_KULLANILIR.txt  |  Bu metni kurulum klasöründe saklayın.
+================================================================================
