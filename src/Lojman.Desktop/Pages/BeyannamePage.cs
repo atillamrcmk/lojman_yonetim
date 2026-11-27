@@ -22,9 +22,32 @@ public sealed class BeyannamePage : UserControl
     private readonly StatusBadge _badge = new();
     private readonly Label _titleLabel = new();
     private readonly SectionNav _nav = new();
-    private readonly Panel _sectionHost = new() { Dock = DockStyle.Fill, BackColor = AppTheme.Content, AutoScroll = true };
+    private readonly Panel _sectionHost = new() { Dock = DockStyle.Fill, BackColor = AppTheme.PageBg, AutoScroll = true };
+    private readonly FlowLayoutPanel _sectionStack = new()
+    {
+        FlowDirection = FlowDirection.TopDown,
+        WrapContents = false,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        BackColor = AppTheme.PageBg,
+        Padding = new Padding(0, 0, 8, 24),
+        Margin = new Padding(0),
+    };
     private readonly Dictionary<string, Panel> _sections = new();
     private readonly ValidationSummary _validation = new();
+    private readonly Label _loadingHint = new()
+    {
+        Text = "Form yükleniyor…",
+        Font = AppTheme.FontBody,
+        ForeColor = AppTheme.SecondaryText,
+        AutoSize = true,
+        Margin = new Padding(8, 12, 8, 8),
+    };
+    private bool _scrollingNav;
+    private bool _uiReady;
+    private bool _buildStarted;
+    private PrimaryButton _btnKaydet = null!;
+    private PrimaryButton _btnHesapla = null!;
 
     // Personel
     private TextBox _m01 = null!, _m02 = null!, _m03 = null!, _m04 = null!;
@@ -50,6 +73,8 @@ public sealed class BeyannamePage : UserControl
     private ComboBox _m09 = null!, _m10 = null!;
     private NumericUpDown _m09adet = null!, _m10adet = null!;
     private TextBox _m20 = null!;
+    private bool _m20EsikUstu;
+    private SecondaryButton? _btnEsikUstu;
 
     // Tercih / tasdik
     private ComboBox _m22 = null!;
@@ -72,6 +97,10 @@ public sealed class BeyannamePage : UserControl
         _basvuruId = basvuruId;
         Dock = DockStyle.Fill;
         BackColor = AppTheme.PageBg;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
+        typeof(Panel).GetProperty("DoubleBuffered",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?.SetValue(_sectionHost, true);
 
         var top = new Panel
         {
@@ -105,12 +134,14 @@ public sealed class BeyannamePage : UserControl
             BackColor = AppTheme.Content,
             Padding = new Padding(AppTheme.PagePadding, 12, AppTheme.PagePadding, 12),
         };
-        var btnKaydet = new PrimaryButton { Text = "Kaydet" };
+        var btnKaydet = new PrimaryButton { Text = "Kaydet", Enabled = false };
         btnKaydet.Click += (_, _) => Kaydet(false);
-        var btnHesapla = new PrimaryButton { Text = "Kaydet ve Hesapla" };
+        var btnHesapla = new PrimaryButton { Text = "Kaydet ve Hesapla", Enabled = false };
         btnHesapla.Click += (_, _) => Kaydet(true);
         var btnGeri = new SecondaryButton { Text = "Geri" };
         btnGeri.Click += (_, _) => _shell.Navigate("basvurular");
+        _btnKaydet = btnKaydet;
+        _btnHesapla = btnHesapla;
         var flow = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -129,7 +160,6 @@ public sealed class BeyannamePage : UserControl
             e.Graphics.DrawLine(pen, 0, 0, bottom.Width, 0);
         };
 
-        BuildSections();
         _nav.SetSections(new (string, string)[]
         {
             ("personel", "1. Kimlik ve tarihler"),
@@ -140,10 +170,22 @@ public sealed class BeyannamePage : UserControl
             ("belge", "6. Belge (opsiyonel)"),
             ("puan", "7. Puan sonucu"),
         });
-        _nav.SectionChanged += (_, key) => ShowSection(key);
+        _nav.SectionChanged += (_, key) =>
+        {
+            if (!_uiReady) return;
+            ScrollToSection(key);
+        };
+
+        _sectionHost.Controls.Add(_sectionStack);
+        _sectionHost.Resize += (_, _) =>
+        {
+            if (_uiReady || _sections.Count > 0)
+                SyncStackWidth();
+        };
+        _sectionHost.Scroll += (_, _) => UpdateNavFromScroll();
 
         var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0) };
-        var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) };
+        var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 12, 16, 8) };
         content.Controls.Add(_sectionHost);
         content.Controls.Add(_validation);
         body.Controls.Add(content);
@@ -153,51 +195,176 @@ public sealed class BeyannamePage : UserControl
         Controls.Add(bottom);
         Controls.Add(top);
 
-        LoadData();
-        ShowSection("personel");
+        // Başlık anında; ağır kontroller ilk paint sonrası kademeli
+        LoadHeader();
+        HandleCreated += (_, _) => BeginBuildUi();
+        VisibleChanged += (_, _) =>
+        {
+            if (Visible && IsHandleCreated)
+                BeginBuildUi();
+        };
     }
 
-    private void BuildSections()
+    private void LoadHeader()
     {
-        _sections["personel"] = BuildPersonel();
-        _sections["hizmet"] = BuildHizmet();
-        _sections["aile"] = BuildAile();
-        _sections["gelir"] = BuildGelir();
-        _sections["tercih"] = BuildTercih();
-        _sections["belge"] = BuildBelge();
-        _sections["puan"] = BuildPuan();
-        foreach (var p in _sections.Values)
+        try
         {
-            p.Dock = DockStyle.Fill;
-            p.Visible = false;
-            _sectionHost.Controls.Add(p);
+            _basvuru = _app.Basvurular.BasvuruGetir(_basvuruId);
+            _surec = _app.Store.Depo.BeklemeSurecleri.FirstOrDefault(s => s.BeklemeSureciId == _basvuru.BeklemeSureciId);
+            _titleLabel.Text = $"{_basvuru.DegerlendirmeYili} Beyannamesi — {_basvuru.M01_AdSoyad}";
+            _badge.SetKind(StatusBadge.FromBasvuruDurum(_basvuru.Durum.ToString()), UiHelpers.DurumMetni(_basvuru.Durum));
         }
+        catch (Exception ex)
+        {
+            HataGunlugu.Yaz(ex, "BeyannameHeader");
+            _titleLabel.Text = "Beyanname";
+        }
+    }
+
+    private void BeginBuildUi()
+    {
+        if (_buildStarted || IsDisposed) return;
+        _buildStarted = true;
+        _sectionStack.Controls.Add(_loadingHint);
+        // İlk paint’e izin ver, sonra bölümleri ekle
+        BeginInvoke(BuildUiDeferred);
+    }
+
+    private void BuildUiDeferred()
+    {
+        if (IsDisposed) return;
+
+        var steps = new (string Key, Func<Panel> Build)[]
+        {
+            ("personel", BuildPersonel),
+            ("hizmet", BuildHizmet),
+            ("aile", BuildAile),
+            ("gelir", BuildGelir),
+            ("tercih", BuildTercih),
+            ("belge", BuildBelge),
+            ("puan", BuildPuan),
+        };
+
+        void AddStep(int i)
+        {
+            if (IsDisposed) return;
+            if (i >= steps.Length)
+            {
+                _sectionStack.Controls.Remove(_loadingHint);
+                _loadingHint.Dispose();
+                SyncStackWidth();
+                LoadData();
+                _uiReady = true;
+                _btnKaydet.Enabled = true;
+                _btnHesapla.Enabled = true;
+                _nav.SelectKey("personel");
+                return;
+            }
+
+            var (key, build) = steps[i];
+            _sectionStack.SuspendLayout();
+            try
+            {
+                var panel = build();
+                _sections[key] = panel;
+                panel.Visible = true;
+                _sectionStack.Controls.Add(panel);
+                var w = Math.Max(320, _sectionHost.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 12);
+                if (_sectionStack.Width != w) _sectionStack.Width = w;
+                FormLayout.ApplySectionWidth(panel, w);
+                if (i == 0)
+                    _sectionStack.Controls.SetChildIndex(_loadingHint, _sectionStack.Controls.Count - 1);
+            }
+            finally
+            {
+                _sectionStack.ResumeLayout(true);
+            }
+
+            // Her bölümden sonra mesaj döngüsüne dön → donma yok
+            BeginInvoke(() => AddStep(i + 1));
+        }
+
+        AddStep(0);
+    }
+
+    private void SyncStackWidth()
+    {
+        if (!_sectionHost.IsHandleCreated || _sectionHost.ClientSize.Width <= 0) return;
+        var w = Math.Max(320, _sectionHost.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 12);
+        _sectionStack.SuspendLayout();
+        try
+        {
+            if (_sectionStack.Width != w)
+                _sectionStack.Width = w;
+            foreach (var panel in _sections.Values)
+                FormLayout.ApplySectionWidth(panel, w);
+        }
+        finally
+        {
+            _sectionStack.ResumeLayout(true);
+        }
+    }
+
+    private void ScrollToSection(string key)
+    {
+        if (!_sections.TryGetValue(key, out var panel)) return;
+        _scrollingNav = true;
+        try
+        {
+            var y = Math.Max(0, panel.Top + _sectionStack.Top - 8);
+            _sectionHost.AutoScrollPosition = new Point(0, y);
+        }
+        finally
+        {
+            _scrollingNav = false;
+        }
+    }
+
+    private void UpdateNavFromScroll()
+    {
+        if (_scrollingNav || _sections.Count == 0) return;
+        var viewTop = -_sectionHost.AutoScrollPosition.Y + 24;
+        string? best = null;
+        var bestDist = int.MaxValue;
+        foreach (var (key, panel) in _sections)
+        {
+            var top = panel.Top + _sectionStack.Top;
+            var dist = Math.Abs(top - viewTop);
+            if (top <= viewTop + 80 && dist < bestDist)
+            {
+                bestDist = dist;
+                best = key;
+            }
+        }
+        best ??= _sections.Keys.First();
+        if (!string.Equals(_nav.SelectedKey, best, StringComparison.Ordinal))
+            _nav.SelectKey(best);
     }
 
     private Panel BuildPersonel()
     {
         var p = FormLayout.CreateSection("Personel Bilgileri", out var stack);
         var r1 = FormLayout.FieldRow();
-        r1.Controls.Add(FormField.TextInput("1. Ad Soyad", out _m01, 280));
-        r1.Controls.Add(FormField.TextInput("2. Sicil No", out _m02, 180));
+        r1.Controls.Add(FormField.TextInput("1. Ad Soyad", out _m01, 300));
+        r1.Controls.Add(FormField.TextInput("2. Sicil No", out _m02, 300));
         stack.Controls.Add(r1);
         var r1b = FormLayout.FieldRow();
-        r1b.Controls.Add(FormField.TextInput("3. Görev Unvanı", out _m03, 280));
-        r1b.Controls.Add(FormField.TextInput("4. Görev Yeri", out _m04, 280));
+        r1b.Controls.Add(FormField.TextInput("3. Görev Unvanı", out _m03, 300));
+        r1b.Controls.Add(FormField.TextInput("4. Görev Yeri", out _m04, 300));
         stack.Controls.Add(r1b);
 
         var r2 = FormLayout.FieldRow();
-        r2.Controls.Add(FormField.TextInput("Cep Telefonu", out _cep, 180));
-        r2.Controls.Add(FormField.TextInput("İş Telefonu", out _isTel, 180));
-        r2.Controls.Add(FormField.TextInput("Telefon", out _tel, 180));
+        r2.Controls.Add(FormField.TextInput("Cep Telefonu", out _cep, 200));
+        r2.Controls.Add(FormField.TextInput("İş Telefonu", out _isTel, 200));
+        r2.Controls.Add(FormField.TextInput("Telefon", out _tel, 200));
         stack.Controls.Add(r2);
 
         var r3 = FormLayout.FieldRow();
-        var fEv = FormField.TextInput("Ev Adresi", out _ev, 560);
+        var fEv = FormField.TextInput("Ev Adresi", out _ev, 640);
         r3.Controls.Add(fEv);
         stack.Controls.Add(r3);
 
-        var r4 = FormLayout.FieldRow(minHeight: 100);
+        var r4 = FormLayout.FieldRow();
         var fBeyan = FormField.Date("★ Bu yıl formu verdiği gün", out _beyanTarih, 260);
         fBeyan.ShowHelp = true;
         fBeyan.KosulYardimiIstendi += (_, _) => UiHelpers.ShowHelp(FindForm()!, "Beyanname tarihi",
@@ -273,67 +440,47 @@ public sealed class BeyannamePage : UserControl
     {
         var p = FormLayout.CreateSection("Aile ve Özel Durumlar", out var stack);
 
-        // A) Aile bilgileri — satır satır iki sütun
-        var gA = FormLayout.SubGroup("Aile Bilgileri");
-        var aInner = FormLayout.SubGroupInner(gA);
-        aInner.FlowDirection = FlowDirection.TopDown;
-        aInner.WrapContents = false;
+        // Alt grup kutusu yok — doğrudan satırlar (kesilme / üst üste binme olmasın)
+        stack.Controls.Add(FormLayout.SectionHeading("Aile Bilgileri"));
         var a1 = FormLayout.FieldRow();
-        a1.Controls.Add(FormField.Combo("★ 8. Medeni hal (eş = +6 puan)", out _m08, 260));
+        a1.Controls.Add(FormField.Combo("★ 8. Medeni hal (eş = +6 puan)", out _m08, 300));
         UiHelpers.FillMedeniHal(_m08);
-        a1.Controls.Add(FormField.Numeric("★ 14. Çocuk sayısı (her çocuk +3, en çok 2)", out _m14, 280, 20));
-        aInner.Controls.Add(a1);
+        a1.Controls.Add(FormField.Numeric("★ 14. Çocuk sayısı (her çocuk +3, en çok 2)", out _m14, 300, 20));
+        stack.Controls.Add(a1);
         var a2 = FormLayout.FieldRow();
-        a2.Controls.Add(FormField.Numeric("★ 15. Diğer aile ferdi (her biri +1)", out _m15, 260, 20));
+        a2.Controls.Add(FormField.Numeric("★ 15. Diğer aile ferdi (her biri +1)", out _m15, 300, 20));
         a2.Controls.Add(EhField("13. Eş çalışıyor mu? (bilgi — puan değil)", out _m13, width: 300));
-        aInner.Controls.Add(a2);
-        stack.Controls.Add(gA);
+        stack.Controls.Add(a2);
 
-        // B) Engellilik
-        var gB = FormLayout.SubGroup("Engellilik ★ (varsa +40)");
-        var bInner = FormLayout.SubGroupInner(gB);
-        bInner.FlowDirection = FlowDirection.TopDown;
-        bInner.WrapContents = false;
+        stack.Controls.Add(FormLayout.SectionHeading("Engellilik ★ (varsa +40)"));
         var b1 = FormLayout.FieldRow();
         b1.Controls.Add(EhField("★ 16. Personel engelli mi? (≥%40 = +40)", out _m16, help: true, width: 300));
         b1.Controls.Add(FormField.Numeric("Engel oranı %", out _m16oran, 140, 100));
-        bInner.Controls.Add(b1);
+        stack.Controls.Add(b1);
         var b2 = FormLayout.FieldRow();
-        b2.Controls.Add(EhField("★ 17. Engelli aile ferdi var mı?", out _m17, help: true, width: 280));
+        b2.Controls.Add(EhField("★ 17. Engelli aile ferdi var mı?", out _m17, help: true, width: 300));
         b2.Controls.Add(FormField.Numeric("Engelli aile ferdi sayısı", out _m17sayi, 180, 20));
-        bInner.Controls.Add(b2);
-        stack.Controls.Add(gB);
+        stack.Controls.Add(b2);
 
-        // C) Gazi / şehit
-        var gC = FormLayout.SubGroup("Gazi / şehit yakını ★ (varsa +40)");
-        var cInner = FormLayout.SubGroupInner(gC);
-        cInner.FlowDirection = FlowDirection.TopDown;
-        cInner.WrapContents = false;
+        stack.Controls.Add(FormLayout.SectionHeading("Gazi / şehit yakını ★ (varsa +40)"));
         var c1 = FormLayout.FieldRow();
-        c1.Controls.Add(EhField("★ 18. Gaziyim", out _m18g, help: true, width: 180));
-        c1.Controls.Add(EhField("★ 18. Şehit yakınıyım", out _m18s, help: true, width: 200));
-        cInner.Controls.Add(c1);
+        c1.Controls.Add(EhField("★ 18. Gaziyim", out _m18g, help: true, width: 220));
+        c1.Controls.Add(EhField("★ 18. Şehit yakınıyım", out _m18s, help: true, width: 220));
+        stack.Controls.Add(c1);
         var c2 = FormLayout.FieldRow();
-        c2.Controls.Add(EhField("19. Eş", out _m19es, width: 130));
-        c2.Controls.Add(EhField("19. Çocuk", out _m19cocuk, width: 130));
-        c2.Controls.Add(EhField("19. Anne", out _m19anne, width: 130));
-        c2.Controls.Add(EhField("19. Baba", out _m19baba, width: 130));
-        c2.Controls.Add(EhField("19. Kardeş", out _m19kardes, width: 130));
-        cInner.Controls.Add(c2);
-        stack.Controls.Add(gC);
+        c2.Controls.Add(EhField("19. Eş", out _m19es, width: 140));
+        c2.Controls.Add(EhField("19. Çocuk", out _m19cocuk, width: 140));
+        c2.Controls.Add(EhField("19. Anne", out _m19anne, width: 140));
+        c2.Controls.Add(EhField("19. Baba", out _m19baba, width: 140));
+        c2.Controls.Add(EhField("19. Kardeş", out _m19kardes, width: 140));
+        stack.Controls.Add(c2);
 
-        // D) Diğer beyanlar
-        var gD = FormLayout.SubGroup("Diğer (puan değil — boşsa Hayır)");
-        var dInner = FormLayout.SubGroupInner(gD);
-        dInner.FlowDirection = FlowDirection.TopDown;
-        dInner.WrapContents = false;
+        stack.Controls.Add(FormLayout.SectionHeading("Diğer (puan değil — boşsa Hayır)"));
         var d1 = FormLayout.FieldRow();
-        d1.Controls.Add(EhField("11. Disiplin cezası", out _m11, width: 220));
-        d1.Controls.Add(EhField("12. Mahkûmiyet", out _m12, width: 220));
-        dInner.Controls.Add(d1);
-        stack.Controls.Add(gD);
+        d1.Controls.Add(EhField("11. Disiplin cezası", out _m11, width: 280));
+        d1.Controls.Add(EhField("12. Mahkûmiyet", out _m12, width: 280));
+        stack.Controls.Add(d1);
 
-        // E) Aile fertleri tablosu
         _aileGrid = new StyledDataGridView();
         _aileGrid.Columns.Add("Yakinlik", "Yakınlık");
         _aileGrid.Columns.Add("Ad", "Ad Soyad");
@@ -341,8 +488,7 @@ public sealed class BeyannamePage : UserControl
         _aileGrid.Columns.Add("Durum", "Doğrulama");
         var aileBtn = new SecondaryButton { Text = "Aile Ferdi Ekle", MinimumSize = new Size(140, 34) };
         aileBtn.Click += (_, _) => AileFerdiEkle();
-        var tableBlock = FormLayout.TableBlock("21. Aile Fertleri", _aileGrid, aileBtn, gridHeight: 140);
-        stack.Controls.Add(tableBlock);
+        stack.Controls.Add(FormLayout.TableBlock("21. Aile Fertleri", _aileGrid, aileBtn, gridHeight: 140));
         stack.Controls.Add(FormLayout.EmptyHint("Kayıt yoksa buraya aile fertlerini ekleyin. Boş tablo puanı sıfırlamaz."));
 
         _m08.SelectedIndexChanged += MarkDirty;
@@ -370,10 +516,27 @@ public sealed class BeyannamePage : UserControl
         var fGelir = FormField.TextInput("★ 20. Yıllık gelir TL (eşik üstü −1)", out _m20, 280);
         fGelir.ShowHelp = true;
         fGelir.KosulYardimiIstendi += (_, _) => UiHelpers.ShowHelp(FindForm()!, "Gelir",
-            "Yıllık gelir. Eşik: 15.000 × memur maaş katsayısı (Ayarlar). Üstündeyse −1 puan.");
+            "Yıllık gelir. Eşik: 15.000 × memur maaş katsayısı (Ayarlar).\n" +
+            "Eşik üstüyse alttaki düğmeye basın; cetvel (g) puanına −1 işlenir.");
         r3.Controls.Add(fGelir);
         stack.Controls.Add(r3);
-        stack.Controls.Add(FormLayout.EmptyHint("Konut yoksa Hayır bırakın. Gelir yoksa 0 yazın."));
+        _btnEsikUstu = new SecondaryButton
+        {
+            Text = "Eşik üstü (−1 puan işle)",
+            AutoSize = true,
+            MinimumSize = new Size(220, 36),
+            Margin = new Padding(0, 2, 0, 8),
+        };
+        _btnEsikUstu.Click += (_, _) =>
+        {
+            _m20EsikUstu = !_m20EsikUstu;
+            EsikButonunuGuncelle();
+            MarkDirty(null, EventArgs.Empty);
+            Kaydet(true);
+        };
+        stack.Controls.Add(_btnEsikUstu);
+        stack.Controls.Add(FormLayout.EmptyHint(
+            "Eşik üstündeyse düğmeye basın; −1 puana işlenir ve hesap yenilenir. Tekrar basınca işaret kalkar."));
 
         _m09.SelectedIndexChanged += MarkDirty;
         _m10.SelectedIndexChanged += MarkDirty;
@@ -427,14 +590,25 @@ public sealed class BeyannamePage : UserControl
         {
             try
             {
-                KaydetAlanlar();
-                _app.Basvurular.TumKontrolleriIsaretle(_basvuruId);
+                UseWaitCursor = true;
+                _app.BeginUpdate();
+                try
+                {
+                    KaydetAlanlar();
+                    _app.Basvurular.TumKontrolleriIsaretle(_basvuruId);
+                }
+                finally
+                {
+                    _app.EndUpdate();
+                    UseWaitCursor = false;
+                }
                 _dirty = false;
                 LoadData();
                 _shell.ShowToastSuccess("Kontroller işaretlendi.");
             }
             catch (Exception ex)
             {
+                UseWaitCursor = false;
                 _shell.ShowToastError(ex.Message);
             }
         };
@@ -464,29 +638,18 @@ public sealed class BeyannamePage : UserControl
         };
         stack.Controls.Add(btn);
 
-        _puanGrid = new StyledDataGridView { Height = 360 };
+        _puanGrid = new StyledDataGridView();
         _puanGrid.Columns.Add("Bent", "Kalem");
         _puanGrid.Columns.Add("Aciklama", "Açıklama");
         _puanGrid.Columns.Add("Girdi", "Kullanılan bilgi");
         _puanGrid.Columns.Add("Puan", "Puan");
         _puanGrid.Columns.Add("Durum", "Durum");
         _puanGrid.Columns.Add("Not", "Not");
-        var gridHost = new Panel { Height = 380, Margin = new Padding(0, 4, 0, 8), MinimumSize = new Size(400, 200) };
-        _puanGrid.Dock = DockStyle.Fill;
-        gridHost.Controls.Add(_puanGrid);
-        stack.Controls.Add(gridHost);
+        stack.Controls.Add(FormLayout.TableBlock("Puan kalemleri", _puanGrid, gridHeight: 280));
         return p;
     }
 
-    private void ShowSection(string key)
-    {
-        foreach (var (k, panel) in _sections)
-            panel.Visible = k == key;
-        if (key == "puan") YenilePuanOzet();
-        if (key == "belge") YenileBelgeKontrol();
-        if (key == "aile") YenileAile();
-        if (key == "tercih") YenileTercih();
-    }
+    private void ShowSection(string key) => ScrollToSection(key);
 
     private void LoadData()
     {
@@ -540,6 +703,8 @@ public sealed class BeyannamePage : UserControl
         UiHelpers.SetEvetHayir(_m10, _basvuru.M10_Var ?? EvetHayir.Hayir);
         _m10adet.Value = _basvuru.M10_Adet ?? 0;
         _m20.Text = _basvuru.M20_YillikGelir?.ToString("0.##") ?? "";
+        _m20EsikUstu = _basvuru.M20_EsikUstu;
+        EsikButonunuGuncelle();
 
         UiHelpers.SetEvetHayir(_m22, _basvuru.M22_BodrumIster ?? EvetHayir.Hayir);
         _beyanSahibi.Text = _basvuru.BeyanSahibi ?? "";
@@ -549,8 +714,25 @@ public sealed class BeyannamePage : UserControl
         YenileTercih();
         YenileBelgeKontrol();
         YenilePuanOzet();
+        GuncelleHesaplaButonu();
         _dirty = false;
         _loading = false;
+    }
+
+    private void EsikButonunuGuncelle()
+    {
+        if (_btnEsikUstu is null) return;
+        _btnEsikUstu.Text = _m20EsikUstu
+            ? "Eşik üstü işaretli (−1 uygulandı, kaldırmak için bas)"
+            : "Eşik üstü (−1 puan işle)";
+    }
+
+    private void GuncelleHesaplaButonu()
+    {
+        if (_btnHesapla is null) return;
+        var hesapVar = _basvuru.Durum == BasvuruDurumu.Onaylandi
+            || _app.Basvurular.SonHesaplama(_basvuruId) is not null;
+        _btnHesapla.Text = hesapVar ? "Güncelle ve Yeniden Hesapla" : "Kaydet ve Hesapla";
     }
 
     private void KaydetAlanlar()
@@ -593,6 +775,7 @@ public sealed class BeyannamePage : UserControl
             b.M10_Var = UiHelpers.GetEvetHayir(_m10) ?? EvetHayir.Hayir;
             b.M10_Adet = (int)_m10adet.Value;
             b.M20_YillikGelir = UiHelpers.ParseDec(_m20.Text);
+            b.M20_EsikUstu = _m20EsikUstu;
             b.M22_BodrumIster = UiHelpers.GetEvetHayir(_m22);
             b.BeyanSahibi = NullIfEmpty(_beyanSahibi.Text);
             b.TasdikEdenAmir = NullIfEmpty(_tasdik.Text);
@@ -617,6 +800,12 @@ public sealed class BeyannamePage : UserControl
 
     private void Kaydet(bool hesapla)
     {
+        if (!_uiReady)
+        {
+            _shell.ShowToastInfo("Form henüz yükleniyor…");
+            return;
+        }
+
         try
         {
             var eksikler = ZorunluEksikler();
@@ -627,30 +816,46 @@ public sealed class BeyannamePage : UserControl
                 return;
             }
 
-            KaydetAlanlar();
-            // Puan dışı / boş kalan kontrolleri tek tuşta geçir (kullanıcı tek tek işaretlemesin)
-            if (hesapla)
-                _app.Basvurular.TumKontrolleriIsaretle(_basvuruId);
-            _dirty = false;
-            if (hesapla)
+            UseWaitCursor = true;
+            _app.BeginUpdate();
+            try
             {
-                var (_, sonuc) = _app.Basvurular.Hesapla(_basvuruId, Environment.UserName);
-                if (sonuc.Toplam is { } toplam)
+                KaydetAlanlar();
+                if (hesapla)
+                    _app.Basvurular.TumKontrolleriIsaretle(_basvuruId);
+                _dirty = false;
+                if (hesapla)
                 {
-                    var ek = sonuc.Durum == HesaplamaDurumu.Kesin ? "" : " (uyarılara bakın)";
-                    _shell.ShowToastSuccess($"Toplam puan: {toplam:0.##}{ek}");
+                    var (_, sonuc) = _app.Basvurular.Hesapla(_basvuruId, Environment.UserName);
+                    if (sonuc.Toplam is { } toplam)
+                    {
+                        var ek = sonuc.Durum == HesaplamaDurumu.Kesin ? "" : " (uyarılara bakın)";
+                        var baslik = _btnHesapla.Text.StartsWith("Güncelle", StringComparison.Ordinal)
+                            ? "Puan güncellendi"
+                            : "Toplam puan";
+                        _shell.ShowToastSuccess($"{baslik}: {toplam:0.##}{ek}");
+                    }
+                    else
+                        _shell.ShowToastInfo("Puan üretildi ama toplam yok — döküme bakın.");
                 }
                 else
-                    _shell.ShowToastInfo("Puan üretildi ama toplam yok — döküme bakın.");
-                ShowSection("puan");
-                _nav.SelectKey("puan");
+                {
+                    _shell.ShowToastSuccess("Kaydedildi.");
+                }
             }
-            else
+            finally
             {
-                _shell.ShowToastSuccess("Kaydedildi.");
+                _app.EndUpdate();
+                UseWaitCursor = false;
             }
+
             LoadData();
             _validation.SetItems(Array.Empty<string>());
+            if (hesapla)
+            {
+                _nav.SelectKey("puan");
+                ScrollToSection("puan");
+            }
         }
         catch (IslemHatasi ex)
         {
@@ -661,6 +866,10 @@ public sealed class BeyannamePage : UserControl
         {
             HataGunlugu.Yaz(ex, "BeyannameKaydet");
             _shell.ShowToastError("Kayıt sırasında hata. Günlüğe yazıldı.");
+        }
+        finally
+        {
+            UseWaitCursor = false;
         }
     }
 
@@ -883,7 +1092,7 @@ public sealed class BeyannamePage : UserControl
         if (map.TryGetValue(alanKodu, out var sec))
         {
             _nav.SelectKey(sec);
-            ShowSection(sec);
+            ScrollToSection(sec);
         }
     }
 
@@ -968,27 +1177,32 @@ public sealed class BeyannamePage : UserControl
         {
             ColumnCount = 6,
             RowCount = 1,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Height = 34,
+            Dock = DockStyle.Fill,
             Margin = new Padding(0),
+            Padding = new Padding(0),
         };
-        for (var i = 0; i < 6; i++)
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        y = Num(90); a = Num(70); g = Num(70);
+        y = Num(80); a = Num(70); g = Num(70);
         void AddPair(string t, NumericUpDown n, int col)
         {
             var lbl = new Label
             {
                 Text = t,
-                AutoSize = true,
+                Dock = DockStyle.Fill,
                 Font = AppTheme.FontSmall,
                 ForeColor = AppTheme.Text,
-                Anchor = AnchorStyles.Left,
-                Margin = new Padding(col == 0 ? 0 : 10, 8, 4, 0),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Margin = new Padding(col == 0 ? 0 : 6, 0, 2, 0),
             };
-            n.Margin = new Padding(0, 2, 0, 0);
+            n.Dock = DockStyle.Fill;
+            n.Margin = new Padding(0, 2, 4, 2);
             panel.Controls.Add(lbl, col, 0);
             panel.Controls.Add(n, col + 1, 0);
         }

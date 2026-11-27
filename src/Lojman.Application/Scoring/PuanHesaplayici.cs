@@ -424,6 +424,15 @@ public sealed class PuanHesaplayici
     private PuanKalemSonucu Gelir()
     {
         var k = YeniKalem("g");
+        if (_g.Basvuru.M20_EsikUstu)
+        {
+            var beyanIsaret = _g.Basvuru.M20_YillikGelir;
+            k.Girdi = beyanIsaret is null
+                ? "Eşik üstü işaretlendi (−1)"
+                : $"Eşik üstü işaretlendi (−1); beyan {beyanIsaret:N2} TL";
+            return SonucVer(k, Constants.BentG_GelirPuan);
+        }
+
         var fertler = _g.AileFertleri.ToDictionary(f => f.FertId);
         decimal toplamC4 = 0, toplamD8 = 0;
         var sorun = false;

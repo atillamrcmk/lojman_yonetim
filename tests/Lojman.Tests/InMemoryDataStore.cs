@@ -11,5 +11,10 @@ public sealed class InMemoryDataStore : IDataStore
 
     public void Kaydet() { }
 
+    public void BeginUpdate() { }
+
+    public void EndUpdate() { }
+
     public void Sifirla(bool onceYedekAl = true) => Depo = VeriDepo.BosOlustur();
 }
+

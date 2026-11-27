@@ -47,6 +47,9 @@ public sealed class UygulamaServisi
 
     public void Kaydet() => Store.Kaydet();
 
+    public void BeginUpdate() => Store.BeginUpdate();
+    public void EndUpdate() => Store.EndUpdate();
+
     public string? YedekAl(string? klasor = null) => Yedek?.YedekAl(klasor);
 
     /// <summary>Tüm başvuruları, personeli, lojman envanterini siler. Önce yedek alır.</summary>

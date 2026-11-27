@@ -25,7 +25,7 @@ internal static class ExcelEntityIo
         "M16_Engelli", "M16_EngelOrani", "M17_Var", "M17_Sayi",
         "M18_Gazi", "M18_SehitYakini",
         "M19_Es", "M19_Cocuk", "M19_Anne", "M19_Baba", "M19_Kardes",
-        "M20_YillikGelir", "M22_BodrumIster", "BeyanSahibi", "TasdikEdenAmir"
+        "M20_YillikGelir", "M20_EsikUstu", "M22_BodrumIster", "BeyanSahibi", "TasdikEdenAmir"
     ];
 
     public static void WriteAll(XLWorkbook wb, VeriDepo depo)
@@ -253,6 +253,7 @@ internal static class ExcelEntityIo
             ExcelValueCodec.WriteEnum(t.Cell(i, "M19_Baba"), b.M19_Baba);
             ExcelValueCodec.WriteEnum(t.Cell(i, "M19_Kardes"), b.M19_Kardes);
             ExcelValueCodec.WriteDecimal(t.Cell(i, "M20_YillikGelir"), b.M20_YillikGelir);
+            ExcelValueCodec.WriteBool(t.Cell(i, "M20_EsikUstu"), b.M20_EsikUstu);
             ExcelValueCodec.WriteEnum(t.Cell(i, "M22_BodrumIster"), b.M22_BodrumIster);
             ExcelValueCodec.WriteText(t.Cell(i, "BeyanSahibi"), b.BeyanSahibi);
             ExcelValueCodec.WriteText(t.Cell(i, "TasdikEdenAmir"), b.TasdikEdenAmir);
@@ -316,6 +317,7 @@ internal static class ExcelEntityIo
                 M19_Baba = ExcelValueCodec.ReadEnum<EvetHayir>(t.Cell(i, "M19_Baba")),
                 M19_Kardes = ExcelValueCodec.ReadEnum<EvetHayir>(t.Cell(i, "M19_Kardes")),
                 M20_YillikGelir = ExcelValueCodec.ReadDecimal(t.Cell(i, "M20_YillikGelir")),
+                M20_EsikUstu = t.HasColumn("M20_EsikUstu") && ExcelValueCodec.ReadBool(t.Cell(i, "M20_EsikUstu")) == true,
                 M22_BodrumIster = ExcelValueCodec.ReadEnum<EvetHayir>(t.Cell(i, "M22_BodrumIster")),
                 BeyanSahibi = R("BeyanSahibi"),
                 TasdikEdenAmir = R("TasdikEdenAmir"),

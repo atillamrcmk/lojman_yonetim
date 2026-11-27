@@ -5,6 +5,7 @@ namespace Lojman.Desktop.Controls;
 /// <summary>Beyanname sol bölüm listesi — uzun başlıklar iki satır olabilir.</summary>
 public sealed class SectionNav : Panel
 {
+    private static readonly Font SelectedFont = new("Segoe UI Semibold", 11f, FontStyle.Bold);
     private readonly List<(string Key, Panel Item, Label Label)> _items = new();
     private string? _selected;
 
@@ -17,6 +18,7 @@ public sealed class SectionNav : Panel
         BackColor = AppTheme.Content;
         Padding = new Padding(0, 8, 0, 8);
         AutoScroll = true;
+        DoubleBuffered = true;
     }
 
     public void SetSections(IEnumerable<(string Key, string Title)> sections)
@@ -73,9 +75,7 @@ public sealed class SectionNav : Panel
             var on = k == key;
             panel.BackColor = on ? AppTheme.SelectedRow : AppTheme.Content;
             label.ForeColor = on ? AppTheme.PrimaryDark : AppTheme.Text;
-            label.Font = on
-                ? new Font("Segoe UI Semibold", 11f, FontStyle.Bold)
-                : AppTheme.FontBody;
+            label.Font = on ? SelectedFont : AppTheme.FontBody;
             // İki satır için yükseklik
             var pref = TextRenderer.MeasureText(label.Text, label.Font, new Size(190, 0),
                 TextFormatFlags.WordBreak);

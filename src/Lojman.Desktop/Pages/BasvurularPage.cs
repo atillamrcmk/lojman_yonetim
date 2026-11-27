@@ -505,6 +505,8 @@ public sealed class BasvurularPage : UserControl
         return right;
     }
 
+    private static readonly Font DurumBadgeFont = new("Segoe UI Semibold", 9f, FontStyle.Bold);
+
     private void Grid_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
     {
         if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
@@ -515,7 +517,7 @@ public sealed class BasvurularPage : UserControl
         var text = e.FormattedValue?.ToString() ?? "";
         var kind = StatusBadge.FromDurumMetni(text);
         var (fg, bg) = StatusBadge.Colors(kind);
-        var size = TextRenderer.MeasureText(text, new Font("Segoe UI Semibold", 9f, FontStyle.Bold));
+        var size = TextRenderer.MeasureText(text, DurumBadgeFont);
         var w = Math.Max(72, size.Width + 18);
         var h = 24;
         var x = e.CellBounds.X + 10;
@@ -525,12 +527,14 @@ public sealed class BasvurularPage : UserControl
         using var path = AppTheme.RoundRect(rect, h / 2);
         using var brush = new SolidBrush(bg);
         e.Graphics.FillPath(brush, path);
-        TextRenderer.DrawText(e.Graphics, text, new Font("Segoe UI Semibold", 9f, FontStyle.Bold),
+        TextRenderer.DrawText(e.Graphics, text, DurumBadgeFont,
             rect, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     private int SeciliYil() =>
         _yil.SelectedItem is int y ? y : DateTime.Now.Year;
+
+    public void Yenile() => YenileListe();
 
     private void YenileListe()
     {
@@ -545,6 +549,13 @@ public sealed class BasvurularPage : UserControl
             .OrderBy(b => b.M01_AdSoyad)
             .ToList();
 
+        var sonHesap = _app.Store.Depo.Hesaplamalar
+            .GroupBy(h => h.BasvuruId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(h => h.HesaplamaZamani).First());
+
+        var qLower = string.IsNullOrEmpty(q) ? null : q.ToLowerInvariant();
         var eksikToplam = 0;
         foreach (var b in rows)
         {
@@ -563,14 +574,14 @@ public sealed class BasvurularPage : UserControl
                     continue;
             }
 
-            if (!string.IsNullOrEmpty(q))
+            if (qLower is not null)
             {
                 var haystack = $"{b.M02_SicilNo} {b.M01_AdSoyad}".ToLowerInvariant();
-                if (!haystack.Contains(q.ToLowerInvariant()))
+                if (!haystack.Contains(qLower))
                     continue;
             }
 
-            var hesap = _app.Basvurular.SonHesaplama(b.BasvuruId);
+            sonHesap.TryGetValue(b.BasvuruId, out var hesap);
             var puanText = UiHelpers.PuanMetni(hesap);
 
             _grid.Rows.Add(

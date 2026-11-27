@@ -18,6 +18,8 @@ public sealed class ExcelDataStore : IDataStore, IDisposable
     private bool _loaded;
     private DateTime _sonOtomatikYedekUtc = DateTime.MinValue;
     private static readonly TimeSpan OtomatikYedekAraligi = TimeSpan.FromMinutes(5);
+    private int _updateDepth;
+    private bool _pendingKaydet;
 
     public VeriDepo Depo { get; private set; } = VeriDepo.BosOlustur();
 
@@ -75,12 +77,42 @@ public sealed class ExcelDataStore : IDataStore, IDisposable
         }
     }
 
+    public void BeginUpdate()
+    {
+        lock (_sync)
+        {
+            _updateDepth++;
+        }
+    }
+
+    public void EndUpdate()
+    {
+        lock (_sync)
+        {
+            if (_updateDepth <= 0)
+                return;
+            _updateDepth--;
+            if (_updateDepth == 0 && _pendingKaydet)
+            {
+                _pendingKaydet = false;
+                if (!_loaded)
+                    throw new InvalidOperationException("Önce Yukle() çağrılmalı.");
+                KaydetDahili(disDegisiklikKontrol: true, yedekAl: true);
+            }
+        }
+    }
+
     public void Kaydet()
     {
         lock (_sync)
         {
             if (!_loaded)
                 throw new InvalidOperationException("Önce Yukle() çağrılmalı.");
+            if (_updateDepth > 0)
+            {
+                _pendingKaydet = true;
+                return;
+            }
             KaydetDahili(disDegisiklikKontrol: true, yedekAl: true);
         }
     }

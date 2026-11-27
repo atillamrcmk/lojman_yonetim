@@ -153,6 +153,24 @@ public static class UiHelpers
         _ => t.ToString()
     };
 
+    public static string KonutTurKisa(KonutTuru t) => t switch
+    {
+        KonutTuru.OzelTahsisli => "Özel",
+        KonutTuru.GorevTahsisli => "Görev",
+        KonutTuru.SiraTahsisli => "Sıra",
+        KonutTuru.HizmetTahsisli => "Hizmet",
+        _ => t.ToString()
+    };
+
+    /// <summary>Kart ve tahsis seçiminde türleri ayırt eden renkler.</summary>
+    public static (Color Bg, Color Accent, Color Fg) KonutTurRenk(KonutTuru t) => t switch
+    {
+        KonutTuru.GorevTahsisli => (Color.FromArgb(232, 240, 248), Color.FromArgb(30, 77, 123), Color.FromArgb(22, 58, 96)),
+        KonutTuru.HizmetTahsisli => (Color.FromArgb(255, 244, 224), Color.FromArgb(166, 98, 16), Color.FromArgb(120, 68, 8)),
+        KonutTuru.OzelTahsisli => (Color.FromArgb(246, 232, 240), Color.FromArgb(122, 52, 92), Color.FromArgb(92, 36, 68)),
+        _ => (Color.FromArgb(228, 242, 234), Color.FromArgb(27, 107, 72), Color.FromArgb(20, 78, 52)),
+    };
+
     public static string DaireDurumMetni(DaireDurumu d) => d switch
     {
         DaireDurumu.Bos => "Boş",

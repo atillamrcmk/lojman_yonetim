@@ -147,6 +147,22 @@ public sealed class LojmanPage : UserControl
         _daireler.Columns.Add("Alan", "m²");
         _daireler.Columns.Add("Tur", "Tür");
         _daireler.Columns.Add("Durum", "Durum");
+        _daireler.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (_daireler.Columns[e.ColumnIndex].Name != "Tur") return;
+            var text = e.Value?.ToString() ?? "";
+            var tur = text switch
+            {
+                "Görev tahsisli" => KonutTuru.GorevTahsisli,
+                "Hizmet tahsisli" => KonutTuru.HizmetTahsisli,
+                "Özel tahsisli" => KonutTuru.OzelTahsisli,
+                _ => KonutTuru.SiraTahsisli,
+            };
+            var (_, accent, _) = UiHelpers.KonutTurRenk(tur);
+            e.CellStyle!.ForeColor = accent;
+            e.CellStyle.Font = AppTheme.FontNav;
+        };
         _daireler.SelectionChanged += (_, _) =>
         {
             if (_daireler.CurrentRow?.Cells["Id"].Value is string id)
@@ -202,12 +218,11 @@ public sealed class LojmanPage : UserControl
         };
         _detayDurumRozet = new Label
         {
-            Dock = DockStyle.Top,
-            Height = 28,
-            Font = AppTheme.FontSmall,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(10, 0, 10, 0),
-            Margin = new Padding(0, 0, 0, 8),
+            Height = 24,
+            Width = 88,
+            Font = new Font("Segoe UI Semibold", 9f, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleCenter,
+            Location = new Point(0, 4),
             AutoSize = false,
             Text = "",
         };
@@ -220,8 +235,15 @@ public sealed class LojmanPage : UserControl
             Padding = new Padding(0, 8, 0, 0),
             Text = "Daire seçin",
         };
+        var rozetHost = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 32,
+            BackColor = Color.Transparent,
+        };
+        rozetHost.Controls.Add(_detayDurumRozet);
         _detayPanel.Controls.Add(_detayGovde);
-        _detayPanel.Controls.Add(_detayDurumRozet);
+        _detayPanel.Controls.Add(rozetHost);
         _detayPanel.Controls.Add(_detayBaslik);
 
         var actions = new FlowLayoutPanel
@@ -344,14 +366,14 @@ public sealed class LojmanPage : UserControl
 
     private Panel OlusturKart(Daire d)
     {
-        var dolu = d.Durum == DaireDurumu.Tahsisli;
-        var (bg, border, badgeBg, badgeFg) = DurumRenkleri(d.Durum);
+        var (bg, accent, fg) = UiHelpers.KonutTurRenk(d.KonutTuru);
+        var (durumBg, durumFg) = DurumRozet(d.Durum);
         var daireId = d.DaireId;
 
         var card = new Panel
         {
-            Width = 168,
-            Height = 118,
+            Width = 176,
+            Height = 132,
             Margin = new Padding(8),
             BackColor = bg,
             Padding = new Padding(12, 10, 12, 10),
@@ -363,35 +385,31 @@ public sealed class LojmanPage : UserControl
             var secili = string.Equals(daireId, _seciliDaireId, StringComparison.Ordinal);
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var rect = new Rectangle(0, 0, card.Width - 1, card.Height - 1);
-            using var pen = new Pen(secili ? AppTheme.ActionGreen : border, secili ? 2.2f : 1.2f);
+            using var pen = new Pen(secili ? accent : Color.FromArgb(90, accent), secili ? 2.4f : 1.2f);
             e.Graphics.DrawRectangle(pen, rect);
-
-            using var accent = new SolidBrush(badgeBg);
-            e.Graphics.FillRectangle(accent, 0, 0, 5, card.Height);
-
-            using var dot = new SolidBrush(badgeBg);
-            e.Graphics.FillEllipse(dot, card.Width - 22, 12, 10, 10);
-            using var ring = new Pen(Color.FromArgb(80, Color.Black), 1f);
-            e.Graphics.DrawEllipse(ring, card.Width - 22, 12, 10, 10);
+            using var bar = new SolidBrush(accent);
+            e.Graphics.FillRectangle(bar, 0, 0, 6, card.Height);
         };
 
         var kapi = new Label
         {
             Text = $"Kapı {d.KapiNo}",
             Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold),
-            ForeColor = AppTheme.PrimaryDark,
+            ForeColor = fg,
+            BackColor = bg,
             AutoSize = false,
-            Location = new Point(12, 8),
-            Size = new Size(130, 24),
+            Location = new Point(14, 8),
+            Size = new Size(148, 24),
         };
         var kat = new Label
         {
             Text = d.Kat is null ? "Kat —" : (d.Bodrum ? $"Bodrum / Kat {d.Kat}" : $"Kat {d.Kat}"),
             Font = AppTheme.FontSmall,
             ForeColor = AppTheme.SecondaryText,
+            BackColor = bg,
             AutoSize = false,
-            Location = new Point(12, 34),
-            Size = new Size(140, 20),
+            Location = new Point(14, 34),
+            Size = new Size(148, 18),
         };
         var meta = new Label
         {
@@ -402,20 +420,32 @@ public sealed class LojmanPage : UserControl
             }.Where(x => x is not null)),
             Font = AppTheme.FontSmall,
             ForeColor = AppTheme.SecondaryText,
+            BackColor = bg,
             AutoSize = false,
-            Location = new Point(12, 54),
-            Size = new Size(140, 20),
+            Location = new Point(14, 52),
+            Size = new Size(148, 18),
+        };
+        var turChip = new Label
+        {
+            Text = UiHelpers.KonutTurKisa(d.KonutTuru),
+            Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+            ForeColor = Color.White,
+            BackColor = accent,
+            AutoSize = false,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Location = new Point(14, 78),
+            Size = new Size(72, 22),
         };
         var badge = new Label
         {
             Text = UiHelpers.DaireDurumMetni(d.Durum),
-            Font = new Font("Segoe UI Semibold", 9f, FontStyle.Bold),
-            ForeColor = badgeFg,
-            BackColor = badgeBg,
+            Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+            ForeColor = durumFg,
+            BackColor = durumBg,
             AutoSize = false,
             TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(12, 80),
-            Size = new Size(dolu ? 78 : 56, 22),
+            Location = new Point(92, 78),
+            Size = new Size(68, 22),
         };
 
         void Sec()
@@ -430,7 +460,7 @@ public sealed class LojmanPage : UserControl
             DaireDuzenle();
         }
 
-        foreach (Control c in new Control[] { kapi, kat, meta, badge })
+        foreach (Control c in new Control[] { kapi, kat, meta, turChip, badge })
         {
             c.Click += (_, _) => Sec();
             c.DoubleClick += (_, _) => Duzenle();
@@ -442,13 +472,13 @@ public sealed class LojmanPage : UserControl
         return card;
     }
 
-    private static (Color Bg, Color Border, Color BadgeBg, Color BadgeFg) DurumRenkleri(DaireDurumu durum) =>
+    private static (Color Bg, Color Fg) DurumRozet(DaireDurumu durum) =>
         durum switch
         {
-            DaireDurumu.Tahsisli => (AppTheme.SuccessBg, Color.FromArgb(120, 170, 140), AppTheme.SuccessFg, Color.White),
-            DaireDurumu.Bakimda => (AppTheme.ReviewBg, AppTheme.AlertBorder, AppTheme.ReviewFg, Color.White),
-            DaireDurumu.Kapali => (AppTheme.NeutralBg, AppTheme.Border, AppTheme.NeutralFg, Color.White),
-            _ => (Color.FromArgb(248, 250, 248), AppTheme.Border, Color.FromArgb(90, 130, 105), Color.White),
+            DaireDurumu.Tahsisli => (Color.FromArgb(20, 90, 58), Color.White),
+            DaireDurumu.Bakimda => (Color.FromArgb(138, 90, 18), Color.White),
+            DaireDurumu.Kapali => (Color.FromArgb(90, 98, 94), Color.White),
+            _ => (Color.White, Color.FromArgb(40, 70, 55)),
         };
 
     private void YenileKartSecim()
@@ -459,7 +489,7 @@ public sealed class LojmanPage : UserControl
             if (c is not Panel card || card.Tag is not string id) continue;
             var d = _shell.App.Store.Depo.Daireler.FirstOrDefault(x => x.DaireId == id);
             if (d is null) continue;
-            var (bg, _, _, _) = DurumRenkleri(d.Durum);
+            var (bg, _, _) = UiHelpers.KonutTurRenk(d.KonutTuru);
             card.BackColor = bg;
             card.Invalidate();
         }
@@ -472,6 +502,12 @@ public sealed class LojmanPage : UserControl
             _detayBaslik.Text = "Daire detayı";
             _detayDurumRozet.Visible = false;
             _detayGovde.Text = "Soldan bir daire seçin veya yeni daire ekleyin.";
+            _detayPanel.BackColor = AppTheme.Content;
+            _detayBaslik.BackColor = AppTheme.Content;
+            _detayBaslik.ForeColor = AppTheme.PrimaryDark;
+            _detayGovde.BackColor = AppTheme.Content;
+            if (_detayDurumRozet.Parent is Panel bosHost)
+                bosHost.BackColor = AppTheme.Content;
             return;
         }
 
@@ -484,13 +520,19 @@ public sealed class LojmanPage : UserControl
         var personel = tahsis is null ? null
             : _shell.App.Store.Depo.Personeller.FirstOrDefault(p => p.PersonelId == tahsis.PersonelId);
 
-        var (_, _, badgeBg, badgeFg) = DurumRenkleri(d.Durum);
+        var (turBg, turAccent, turFg) = UiHelpers.KonutTurRenk(d.KonutTuru);
         _detayBaslik.Text = $"Kapı {d.KapiNo}";
+        _detayBaslik.ForeColor = turFg;
         _detayDurumRozet.Visible = true;
-        _detayDurumRozet.Text = UiHelpers.DaireDurumMetni(d.Durum);
-        _detayDurumRozet.BackColor = badgeBg;
-        _detayDurumRozet.ForeColor = badgeFg;
-        _detayDurumRozet.Width = 110;
+        _detayDurumRozet.Text = UiHelpers.KonutTurKisa(d.KonutTuru);
+        _detayDurumRozet.BackColor = turAccent;
+        _detayDurumRozet.ForeColor = Color.White;
+        _detayDurumRozet.Width = 88;
+        _detayPanel.BackColor = turBg;
+        _detayBaslik.BackColor = turBg;
+        _detayGovde.BackColor = turBg;
+        if (_detayDurumRozet.Parent is Panel rozetHost)
+            rozetHost.BackColor = turBg;
 
         var satirlar = new List<string>
         {
@@ -507,6 +549,21 @@ public sealed class LojmanPage : UserControl
         {
             satirlar.Add($"Personel: {personel.AdSoyad}");
             satirlar.Add($"Sicil: {personel.SicilNo}");
+            var beyan = _shell.App.Store.Depo.Basvurular
+                .Where(b => b.PersonelId == personel.PersonelId && b.Durum != BasvuruDurumu.Iptal)
+                .OrderByDescending(b => b.DegerlendirmeYili)
+                .ThenByDescending(b => b.BeyannameTarihi)
+                .FirstOrDefault();
+            var cep = string.IsNullOrWhiteSpace(beyan?.CepTelefonu) ? null : beyan!.CepTelefonu;
+            var isTel = string.IsNullOrWhiteSpace(beyan?.IsTelefonu) ? null : beyan!.IsTelefonu;
+            var tel = string.IsNullOrWhiteSpace(beyan?.Telefon) ? null : beyan!.Telefon;
+            var adres = string.IsNullOrWhiteSpace(beyan?.EvAdresi) ? null : beyan!.EvAdresi;
+            satirlar.Add($"Cep: {cep ?? "—"}");
+            if (isTel is not null) satirlar.Add($"İş tel: {isTel}");
+            if (tel is not null && tel != cep) satirlar.Add($"Telefon: {tel}");
+            if (adres is not null) satirlar.Add($"Adres: {adres}");
+            if (beyan is null)
+                satirlar.Add("İletişim: beyanname kaydı yok");
             satirlar.Add($"Tahsis: {tahsis!.TahsisTarihi:dd.MM.yyyy}");
             satirlar.Add($"Giriş: {oturum?.GirisTarihi.ToString("dd.MM.yyyy") ?? "—"}");
             var planlanan = _shell.App.Lojman.PlanlananCikisGetirVeyaDoldur(tahsis, oturum);
@@ -883,89 +940,216 @@ public sealed class LojmanPage : UserControl
     private void Yerlestir()
     {
         if (_seciliDaireId is null) return;
-        var personeller = _shell.App.Store.Depo.Personeller.OrderBy(p => p.AdSoyad).ToList();
-        if (personeller.Count == 0)
-        {
-            _shell.ShowToastInfo("Önce personel kaydı oluşturun.");
-            return;
-        }
+        var daire = _shell.App.Store.Depo.Daireler.FirstOrDefault(d => d.DaireId == _seciliDaireId);
+        if (daire is null) return;
+
         using var dlg = new Form
         {
             Text = "Lojman Tahsisi",
-            ClientSize = new Size(440, 460),
+            ClientSize = new Size(480, 560),
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false,
             MinimizeBox = false,
             BackColor = AppTheme.Content,
+            Font = AppTheme.FontBody,
         };
 
-        var tarihPanel = new Panel { Dock = DockStyle.Bottom, Height = 120, Padding = new Padding(12, 8, 12, 8) };
+        var secilen = daire.KonutTuru;
+        var lblTur = new Label
+        {
+            Text = "Tahsis türü",
+            AutoSize = true,
+            Location = new Point(16, 10),
+            Font = AppTheme.FontSmall,
+            ForeColor = AppTheme.SecondaryText,
+        };
+        var turSatir = new FlowLayoutPanel
+        {
+            Location = new Point(16, 30),
+            Size = new Size(448, 46),
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = AppTheme.Content,
+        };
+        var lblListe = new Label
+        {
+            Text = "Kayıtlı personel (sıra başvurusu şart değil)",
+            AutoSize = true,
+            Location = new Point(16, 84),
+            Font = AppTheme.FontSmall,
+            ForeColor = AppTheme.SecondaryText,
+        };
+        var list = new ListBox
+        {
+            Location = new Point(16, 106),
+            Size = new Size(448, 140),
+            Font = AppTheme.FontBody,
+        };
+        foreach (var p in _shell.App.Store.Depo.Personeller.OrderBy(x => x.AdSoyad))
+            list.Items.Add(new PersonelItem(p.PersonelId, $"{p.SicilNo} — {p.AdSoyad}"));
+
+        var lblYeni = new Label
+        {
+            Text = "Listede yoksa buraya yazın (müdür, görev / hizmet / özel tahsis)",
+            AutoSize = true,
+            Location = new Point(16, 256),
+            Font = AppTheme.FontSmall,
+            ForeColor = AppTheme.SecondaryText,
+        };
+        var lblSicil = new Label { Text = "Sicil", AutoSize = true, Location = new Point(16, 278), Font = AppTheme.FontSmall };
+        var sicil = new TextBox { Location = new Point(16, 298), Width = 140, Font = AppTheme.FontBody };
+        var lblAd = new Label { Text = "Ad Soyad", AutoSize = true, Location = new Point(168, 278), Font = AppTheme.FontSmall };
+        var ad = new TextBox { Location = new Point(168, 298), Width = 296, Font = AppTheme.FontBody };
+        sicil.TextChanged += (_, _) => { if (!string.IsNullOrWhiteSpace(sicil.Text)) list.ClearSelected(); };
+        ad.TextChanged += (_, _) => { if (!string.IsNullOrWhiteSpace(ad.Text)) list.ClearSelected(); };
+
         var lblGiris = new Label
         {
             Text = "Giriş / tahsis tarihi",
             AutoSize = true,
-            Location = new Point(12, 8),
+            Location = new Point(16, 340),
             Font = AppTheme.FontSmall,
             ForeColor = AppTheme.SecondaryText,
         };
         var dpGiris = new DateTimePicker
         {
             Format = DateTimePickerFormat.Short,
-            Location = new Point(12, 28),
+            Location = new Point(16, 360),
             Width = 160,
             Value = DateTime.Today,
         };
         var lblCikis = new Label
         {
-            Text = "Planlanan çıkış (giriş + 5 yıl)",
+            Text = "Planlanan çıkış",
             AutoSize = true,
-            Location = new Point(200, 8),
+            Location = new Point(200, 340),
             Font = AppTheme.FontSmall,
             ForeColor = AppTheme.SecondaryText,
         };
         var dpCikis = new DateTimePicker
         {
             Format = DateTimePickerFormat.Short,
-            Location = new Point(200, 28),
+            Location = new Point(200, 360),
             Width = 160,
             Value = DateTime.Today.AddYears(Constants.Madde9OncekiOturmaYilSiniri),
         };
-        var cikisElle = false;
-        dpGiris.ValueChanged += (_, _) =>
+        var not = new Label
         {
-            if (cikisElle) return;
-            dpCikis.Value = dpGiris.Value.Date.AddYears(Constants.Madde9OncekiOturmaYilSiniri);
+            AutoSize = false,
+            Location = new Point(16, 400),
+            Size = new Size(448, 52),
+            Font = AppTheme.FontSmall,
+            Padding = new Padding(8, 6, 8, 6),
         };
+
+        bool SiraMi() => secilen == KonutTuru.SiraTahsisli;
+        var cikisElle = false;
+        var cipsler = new List<Panel>();
+        void CipsCiz()
+        {
+            foreach (var chip in cipsler)
+            {
+                var t = (KonutTuru)chip.Tag!;
+                var (bg, accent, fg) = UiHelpers.KonutTurRenk(t);
+                chip.BackColor = t == secilen ? accent : bg;
+                if (chip.Controls[0] is Label l)
+                {
+                    l.ForeColor = t == secilen ? Color.White : fg;
+                    l.BackColor = chip.BackColor;
+                }
+            }
+            var (nBg, _, nFg) = UiHelpers.KonutTurRenk(secilen);
+            not.BackColor = nBg;
+            not.ForeColor = nFg;
+        }
+        void NotuYaz()
+        {
+            not.Text = SiraMi()
+                ? "Sıra tahsisli konutta azami oturma süresi 5 yıldır (Yön. Madde 9/4)."
+                : "Görev, hizmet ve özel tahsiste 5 yıl kuralı uygulanmaz. Süre göreve veya karara göre değiştirilebilir.";
+            lblCikis.Text = SiraMi() ? "Planlanan çıkış (giriş + 5 yıl)" : "Planlanan çıkış (isteğe bağlı)";
+            CipsCiz();
+        }
+        void CikisSenkron()
+        {
+            if (cikisElle || !SiraMi()) return;
+            dpCikis.Value = dpGiris.Value.Date.AddYears(Constants.Madde9OncekiOturmaYilSiniri);
+        }
+        foreach (KonutTuru t in new[] { KonutTuru.SiraTahsisli, KonutTuru.GorevTahsisli, KonutTuru.HizmetTahsisli, KonutTuru.OzelTahsisli })
+        {
+            var chip = new Panel
+            {
+                Width = 106,
+                Height = 40,
+                Margin = new Padding(0, 0, 8, 0),
+                Cursor = Cursors.Hand,
+                Tag = t,
+            };
+            var yazi = new Label
+            {
+                Text = UiHelpers.KonutTurKisa(t),
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+            };
+            void SecTur(KonutTuru tur) 
+            {
+                secilen = tur;
+                cikisElle = false;
+                CikisSenkron();
+                NotuYaz();
+            }
+            var bu = t;
+            chip.Click += (_, _) => SecTur(bu);
+            yazi.Click += (_, _) => SecTur(bu);
+            chip.Controls.Add(yazi);
+            cipsler.Add(chip);
+            turSatir.Controls.Add(chip);
+        }
+        dpGiris.ValueChanged += (_, _) => CikisSenkron();
         dpCikis.ValueChanged += (_, _) =>
         {
+            if (!SiraMi()) { cikisElle = true; return; }
             var beklenen = dpGiris.Value.Date.AddYears(Constants.Madde9OncekiOturmaYilSiniri);
             if (dpCikis.Value.Date != beklenen) cikisElle = true;
         };
-        var not = new Label
-        {
-            Text = "Sıra tahsisli konutta azami oturma süresi 5 yıldır (Yön. Madde 9/4).",
-            AutoSize = false,
-            Location = new Point(12, 62),
-            Size = new Size(400, 40),
-            Font = AppTheme.FontSmall,
-            ForeColor = AppTheme.SecondaryText,
-        };
-        tarihPanel.Controls.Add(lblGiris);
-        tarihPanel.Controls.Add(dpGiris);
-        tarihPanel.Controls.Add(lblCikis);
-        tarihPanel.Controls.Add(dpCikis);
-        tarihPanel.Controls.Add(not);
+        NotuYaz();
 
-        var list = new ListBox { Dock = DockStyle.Fill, Font = AppTheme.FontBody };
-        foreach (var p in personeller)
-            list.Items.Add(new PersonelItem(p.PersonelId, $"{p.SicilNo} — {p.AdSoyad}"));
-        var ok = new PrimaryButton { Text = "Tahsis Et", Dock = DockStyle.Bottom, Height = 42 };
+        var ok = new PrimaryButton { Text = "Tahsis Et", Location = new Point(16, 500), Width = 160 };
         ok.Click += (_, _) =>
         {
-            if (list.SelectedItem is not PersonelItem pi) return;
             try
             {
+                string personelId;
+                var yeniSicil = sicil.Text.Trim();
+                var yeniAd = ad.Text.Trim();
+                if (yeniSicil.Length > 0 || yeniAd.Length > 0)
+                {
+                    if (yeniSicil.Length == 0 || yeniAd.Length == 0)
+                    {
+                        MessageBox.Show(dlg, "Yeni personel için sicil ve ad soyad birlikte girin.", "Eksik",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    var mevcut = _shell.App.Store.Depo.Personeller.FirstOrDefault(p =>
+                        p.SicilNo.Trim().Equals(yeniSicil, StringComparison.OrdinalIgnoreCase));
+                    personelId = mevcut?.PersonelId
+                        ?? _shell.App.Basvurular.PersonelEkle(yeniSicil, yeniAd).PersonelId;
+                }
+                else if (list.SelectedItem is PersonelItem pi)
+                {
+                    personelId = pi.Id;
+                }
+                else
+                {
+                    MessageBox.Show(dlg, "Listeden personel seçin veya sicil ve ad soyad yazın.", "Personel",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                var secilenTur = secilen;
                 var giris = DateOnly.FromDateTime(dpGiris.Value.Date);
                 var cikis = DateOnly.FromDateTime(dpCikis.Value.Date);
                 if (cikis <= giris)
@@ -974,7 +1158,13 @@ public sealed class LojmanPage : UserControl
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                var t = _shell.App.Lojman.TahsisEt(_seciliDaireId, pi.Id, giris, planlananCikis: cikis);
+
+                var sira = secilenTur == KonutTuru.SiraTahsisli;
+                var t = _shell.App.Lojman.TahsisEt(
+                    _seciliDaireId, personelId, giris,
+                    planlananCikis: cikis,
+                    konutTuru: secilenTur,
+                    besYilVarsayilan: sira);
                 _shell.App.Lojman.GirisKaydet(t.TahsisId, giris, cikis);
                 dlg.DialogResult = DialogResult.OK;
                 dlg.Close();
@@ -984,13 +1174,18 @@ public sealed class LojmanPage : UserControl
                 MessageBox.Show(dlg, ex.Message, "İşlem", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         };
-        dlg.Controls.Add(list);
-        dlg.Controls.Add(ok);
-        dlg.Controls.Add(tarihPanel);
+
+        dlg.Controls.AddRange(new Control[]
+        {
+            lblTur, turSatir, lblListe, list, lblYeni, lblSicil, sicil, lblAd, ad,
+            lblGiris, dpGiris, lblCikis, dpCikis, not, ok
+        });
+        dlg.AcceptButton = ok;
+
         if (dlg.ShowDialog(_shell) == DialogResult.OK)
         {
             YenileDaireler();
-            _shell.ShowToastSuccess("Yerleştirme kaydedildi (çıkış: giriş + 5 yıl).");
+            _shell.ShowToastSuccess("Yerleştirme kaydedildi.");
         }
     }
 

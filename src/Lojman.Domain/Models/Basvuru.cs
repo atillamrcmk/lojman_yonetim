@@ -84,6 +84,8 @@ public sealed class Basvuru
 
     // Madde 20 gelir
     public decimal? M20_YillikGelir { get; set; }
+    /// <summary>Personel eşiğin üstünde diye işaretlendi; cetvel (g) −1.</summary>
+    public bool M20_EsikUstu { get; set; }
 
     // Madde 22 tercih
     public EvetHayir? M22_BodrumIster { get; set; }

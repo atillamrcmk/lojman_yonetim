@@ -118,7 +118,8 @@ public sealed class LojmanServisi
         girisVeyaTahsis.AddYears(Constants.Madde9OncekiOturmaYilSiniri);
 
     public Tahsis TahsisEt(string daireId, string personelId, DateOnly tahsisTarihi,
-        string? basvuruId = null, string? kararNo = null, DateOnly? planlananCikis = null)
+        string? basvuruId = null, string? kararNo = null, DateOnly? planlananCikis = null,
+        KonutTuru? konutTuru = null, bool besYilVarsayilan = true)
     {
         var daire = _store.Depo.Daireler.FirstOrDefault(d => d.DaireId == daireId)
             ?? throw new IslemHatasi($"Daire bulunamadı: {daireId}");
@@ -127,6 +128,9 @@ public sealed class LojmanServisi
         if (_store.Depo.Personeller.All(p => p.PersonelId != personelId))
             throw new IslemHatasi($"Personel bulunamadı: {personelId}");
 
+        if (konutTuru is { } tur)
+            daire.KonutTuru = tur;
+
         var t = new Tahsis
         {
             TahsisId = Yeni(IdOnEkleri.Tahsis, _store.Depo.Tahsisler.Select(x => x.TahsisId)),
@@ -134,7 +138,8 @@ public sealed class LojmanServisi
             PersonelId = personelId,
             BasvuruId = basvuruId,
             TahsisTarihi = tahsisTarihi,
-            PlanlananCikisTarihi = planlananCikis ?? PlanlananCikisHesapla(tahsisTarihi),
+            PlanlananCikisTarihi = planlananCikis
+                ?? (besYilVarsayilan ? PlanlananCikisHesapla(tahsisTarihi) : null),
             Durum = TahsisDurumu.Aktif,
             KararNo = kararNo,
         };

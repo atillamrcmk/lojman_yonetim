@@ -16,6 +16,7 @@ public sealed class AppShell : Form
     private readonly List<NavigationItem> _navItems = new();
     private Control? _currentPage;
     private string _currentKey = "";
+    private BasvurularPage? _basvurularCache;
 
     public AppShell(UygulamaServisi app)
     {
@@ -139,6 +140,7 @@ public sealed class AppShell : Form
 
     public void OpenBeyanname(string basvuruId)
     {
+        // Önce hafif kabuk; ağır form kademeli kurulur — UI donmaz
         ShowPage("beyanname", new BeyannamePage(this, basvuruId));
     }
 
@@ -154,6 +156,13 @@ public sealed class AppShell : Form
 
         try
         {
+            if (key == "basvurular" && _basvurularCache is { IsDisposed: false })
+            {
+                ShowPage(key, _basvurularCache);
+                _basvurularCache.Yenile();
+                return;
+            }
+
             Control page = key switch
             {
                 "basvurular" => new BasvurularPage(this),
@@ -173,15 +182,36 @@ public sealed class AppShell : Form
 
     private void ShowPage(string key, Control page)
     {
-        _content.Controls.Clear();
-        _currentPage?.Dispose();
-        _currentPage = page;
-        _currentKey = key;
-        page.Dock = DockStyle.Fill;
-        _content.Controls.Add(page);
+        _content.SuspendLayout();
+        try
+        {
+            if (_currentPage is not null)
+            {
+                _content.Controls.Remove(_currentPage);
+                if (_currentPage is BasvurularPage bas)
+                {
+                    _basvurularCache = bas;
+                }
+                else if (!ReferenceEquals(_currentPage, _basvurularCache))
+                {
+                    _currentPage.Dispose();
+                }
+            }
 
-        foreach (var n in _navItems)
-            n.IsSelected = n.Key == key || (key == "beyanname" && n.Key == "basvurular");
+            _currentPage = page;
+            _currentKey = key;
+            page.Dock = DockStyle.Fill;
+            if (!_content.Controls.Contains(page))
+                _content.Controls.Add(page);
+            page.BringToFront();
+
+            foreach (var n in _navItems)
+                n.IsSelected = n.Key == key || (key == "beyanname" && n.Key == "basvurular");
+        }
+        finally
+        {
+            _content.ResumeLayout(true);
+        }
     }
 
     private void AddNav(string key, string text, string icon)

@@ -12,17 +12,23 @@ Aziziye Açık Ceza İnfaz Kurumu için **sıra tahsisli kamu konutu** başvuru,
 
 ## Ekran görüntüleri
 
-### Lojman envanteri (blok / daire / yerleşim)
+### Başvurular
 
-Bölge–blok–daire kartları, personel yerleştirme, çıkış ve transfer. Tahsiste **planlanan çıkış = giriş + 5 yıl** (Yön. Madde 9/4).
+Yıl listesi, durum ve puan özeti. Onaylı bir başvuru açılıp düzeltilebilir; **Güncelle ve Yeniden Hesapla** yeni puanı yazar.
 
-![Lojman Yönetimi — daire kartları ve yerleşim](docs/screenshots/01-lojman-yonetimi.png)
+![Başvurular](docs/screenshots/01-basvurular.png)
 
-### Beyanname — hizmet ve sıra bekleme
+### Beyanname (tek sayfa)
 
-Hizmet süresi, önceki lojman kullanımı ve bekleme. Bekleme puanı **sıraya ilk girdiği gün → puanın kesildiği gün** aralığından hesaplanır.
+Kimlik, hizmet, aile, gelir, tercih, belge ve puan aynı formda. Sol menü ilgili bölüme kaydırır.
 
-![Beyanname — Hizmet / sıra bekleme](docs/screenshots/02-beyanname-hizmet.png)
+![Beyanname](docs/screenshots/02-beyanname.png)
+
+### Gelir — eşik üstü −1
+
+Yıllık gelir eşiğin üstündeyse **Eşik üstü (−1 puan işle)** cetvel **(g)** puanına −1 yazar ve hesabı yeniler. Tekrar basınca işaret kalkar.
+
+![Gelir ve eşik üstü](docs/screenshots/03-gelir-esik.png)
 
 ### Puan dökümü (4 sayılı cetvel)
 
@@ -30,17 +36,23 @@ Kalem bazında (b)–(l) puanlar, kullanılan girdi ve durum. Oranlama varsayıl
 
 ![Puan dökümü](docs/screenshots/03-puan-dokumu.png)
 
-### Aile / engel / gazi
+### Puan sıralaması
 
-Medeni hâl, çocuk, engellilik, gazi–şehit yakınlığı. **Madde 13 (eş çalışıyor) puana etki etmez**; gelir eşiği aşılırsa cetvel **(g) −1**.
+Yıl cetveli. Eşit puanda hizmet süresi öne geçer; ikisi de eşitse ad çekme gerekir, otomatik kura yoktur.
 
-![Aile ve özel durumlar](docs/screenshots/05-aile-ozel-durum.png)
+![Puan sıralaması](docs/screenshots/04-siralama.png)
 
-### Ayarlar, yedekleme ve politikalar
+### Lojman envanteri
 
-Veri yolu, yedek al / geri yükle, memur maaş katsayısı, hesaplama politikaları ve açık konular.
+Daire kartları tahsis türüne göre renklenir: **Sıra**, **Görev**, **Hizmet**, **Özel**. Sıra tahsisinde planlanan çıkış girişten 5 yıl sonradır. Daire detayında oturanın iletişim bilgisi de görünür.
 
-![Ayarlar ve yedekleme](docs/screenshots/04-ayarlar-yedekleme.png)
+![Lojman envanteri](docs/screenshots/05-lojman.png)
+
+### Ayarlar ve yedekleme
+
+Yedek al / geri yükle, memur maaş katsayısı, hesaplama politikaları.
+
+![Ayarlar ve yedekleme](docs/screenshots/06-ayarlar.png)
 
 ---
 
@@ -48,9 +60,9 @@ Veri yolu, yedek al / geri yükle, memur maaş katsayısı, hesaplama politikala
 
 | Modül | Ne yapar |
 |-------|----------|
-| **Başvurular** | İlk başvuru / yıllık yenileme, beyanname adımları, kaydet & hesapla |
+| **Başvurular** | İlk başvuru / yıllık yenileme, tek sayfa beyanname, kaydet ve yeniden hesapla |
 | **Puan sıralaması** | Yıl bazlı cetvel; tüm yıllar özeti |
-| **Lojman yönetimi** | Bölge–blok–daire, tahsis, giriş, **5 yıl planlanan çıkış**, transfer |
+| **Lojman yönetimi** | Bölge–blok–daire, sıra / görev / hizmet / özel tahsis, giriş, **5 yıl planlanan çıkış** (yalnız sıra), transfer |
 | **Ayarlar** | Yedek, katsayı, politika doğrulama, verileri sıfırlama |
 
 ### Puan özeti (cetvel)

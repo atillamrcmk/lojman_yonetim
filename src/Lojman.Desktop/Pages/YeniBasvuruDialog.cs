@@ -221,12 +221,21 @@ public sealed class YeniBasvuruDialog : Form
 
     private void Ara()
     {
+        // Başvurusu silinmiş / hiç kalmamış personel listede görünmesin
+        _app.Basvurular.YetimPersonelleriTemizle();
+
         var q = _arama.Text.Trim().ToLowerInvariant();
+        var aktifPersonel = _app.Store.Depo.Basvurular
+            .Select(b => b.PersonelId)
+            .ToHashSet(StringComparer.Ordinal);
+
         _grid.SuspendLayout();
         try
         {
             _grid.Rows.Clear();
-            foreach (var p in _app.Store.Depo.Personeller.OrderBy(x => x.AdSoyad))
+            foreach (var p in _app.Store.Depo.Personeller
+                         .Where(p => aktifPersonel.Contains(p.PersonelId))
+                         .OrderBy(x => x.AdSoyad))
             {
                 if (!string.IsNullOrEmpty(q) &&
                     !p.SicilNo.ToLowerInvariant().Contains(q) &&

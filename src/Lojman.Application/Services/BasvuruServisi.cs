@@ -288,8 +288,8 @@ public sealed class BasvuruServisi
     public void BasvuruGuncelle(string basvuruId, Action<Basvuru> guncelle, string? gerekce = null, string? dayanak = null)
     {
         var b = BasvuruGetir(basvuruId);
-        if (b.Durum is BasvuruDurumu.Onaylandi or BasvuruDurumu.Iptal)
-            throw new IslemHatasi("Onaylı veya iptal başvuru değiştirilemez");
+        if (b.Durum == BasvuruDurumu.Iptal)
+            throw new IslemHatasi("İptal edilmiş başvuru değiştirilemez");
         guncelle(b);
         if (gerekce is not null)
         {
@@ -432,14 +432,14 @@ public sealed class BasvuruServisi
             _store.Depo.PuanKalemleri.Add(pk);
         }
         _store.Depo.Hesaplamalar.Add(h);
-        // Toplam üretildiyse başvuruyu otomatik onayla (sıralama / cetvel için)
+        // Toplam üretildiyse onayla; daha önce onaylıysa puanı yenileyip onayı güncelle
         if (sonuc.Toplam is not null &&
-            b.Durum == BasvuruDurumu.Taslak &&
+            b.Durum != BasvuruDurumu.Iptal &&
             b.BeyannameTarihi is not null &&
             b.HesabaEsasTarih is not null)
         {
             b.Durum = BasvuruDurumu.Onaylandi;
-            b.Onaylayan = hesaplayan ?? "hesaplama";
+            b.Onaylayan = hesaplayan ?? b.Onaylayan ?? "hesaplama";
             b.OnayZamani = DateTime.Now;
         }
         _store.Kaydet();
@@ -471,6 +471,8 @@ public sealed class BasvuruServisi
     public void BasvuruSil(string basvuruId)
     {
         var b = BasvuruGetir(basvuruId);
+        var personelId = b.PersonelId;
+        var surecId = b.BeklemeSureciId;
 
         _store.Depo.AileFertleri.RemoveAll(x => x.BasvuruId == basvuruId);
         _store.Depo.Belgeler.RemoveAll(x => x.BasvuruId == basvuruId);
@@ -497,7 +499,51 @@ public sealed class BasvuruServisi
 
         _store.Depo.IslemGecmisi.RemoveAll(x => x.KayitId == basvuruId);
         _store.Depo.Basvurular.Remove(b);
+
+        // Bu süreçte başka başvuru kalmadıysa süreci de kaldır
+        if (!_store.Depo.Basvurular.Any(x => x.BeklemeSureciId == surecId))
+        {
+            _store.Depo.BeklemeOlaylari.RemoveAll(x => x.BeklemeSureciId == surecId);
+            _store.Depo.BeklemeSurecleri.RemoveAll(x => x.BeklemeSureciId == surecId);
+        }
+
+        // Personelin hiç başvurusu kalmadıysa listeden de sil (Yeni Başvuru’da görünmesin)
+        if (!_store.Depo.Basvurular.Any(x => x.PersonelId == personelId))
+            PersonelVeBaglariniSil(personelId);
+
         _store.Kaydet();
+    }
+
+    /// <summary>Başvurusu kalmamış personeli ve bağlı kayıtlarını kaldırır.</summary>
+    public void PersonelVeBaglariniSil(string personelId)
+    {
+        var surecIds = _store.Depo.BeklemeSurecleri
+            .Where(s => s.PersonelId == personelId)
+            .Select(s => s.BeklemeSureciId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        _store.Depo.BeklemeOlaylari.RemoveAll(x => surecIds.Contains(x.BeklemeSureciId));
+        _store.Depo.BeklemeSurecleri.RemoveAll(x => x.PersonelId == personelId);
+        _store.Depo.HizmetDonemleri.RemoveAll(x => x.PersonelId == personelId);
+        _store.Depo.OncekiLojmanKullanimlari.RemoveAll(x => x.PersonelId == personelId);
+        _store.Depo.Personeller.RemoveAll(x => x.PersonelId == personelId);
+    }
+
+    /// <summary>Hiç başvurusu kalmamış personelleri temizler (eski silme artıkları).</summary>
+    public int YetimPersonelleriTemizle()
+    {
+        var aktif = _store.Depo.Basvurular
+            .Select(b => b.PersonelId)
+            .ToHashSet(StringComparer.Ordinal);
+        var yetimler = _store.Depo.Personeller
+            .Where(p => !aktif.Contains(p.PersonelId))
+            .Select(p => p.PersonelId)
+            .ToList();
+        foreach (var id in yetimler)
+            PersonelVeBaglariniSil(id);
+        if (yetimler.Count > 0)
+            _store.Kaydet();
+        return yetimler.Count;
     }
 
     public BasvuruHesapGirdi HesapGirdiOlustur(Basvuru b)
@@ -617,6 +663,7 @@ public sealed class BasvuruServisi
         hedef.M19_Es = kaynak.M19_Es; hedef.M19_Cocuk = kaynak.M19_Cocuk;
         hedef.M19_Anne = kaynak.M19_Anne; hedef.M19_Baba = kaynak.M19_Baba; hedef.M19_Kardes = kaynak.M19_Kardes;
         hedef.M20_YillikGelir = kaynak.M20_YillikGelir;
+        hedef.M20_EsikUstu = kaynak.M20_EsikUstu;
         hedef.M22_BodrumIster = kaynak.M22_BodrumIster;
         hedef.BeyanSahibi = kaynak.BeyanSahibi;
         hedef.TasdikEdenAmir = kaynak.TasdikEdenAmir;
