@@ -8,7 +8,7 @@ dist/
 .vs/
 
 ## Runtime data & secrets
-data/
+data/**
 !data/.gitkeep
 **/LojmanVerileri.xlsx
 **/LojmanVerileri.xlsx.lock
